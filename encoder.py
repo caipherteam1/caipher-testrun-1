@@ -147,16 +147,42 @@ def decoder(encoded_data: bytes, password: str = "default_password") -> str:
     return data.decode("utf-8")
 
 if __name__ == "__main__":
-    pwd = "my_password_123"
-    msg = "Hello world! This is a test message."
+    import argparse
+    import sys
 
-    raw = encoder(msg, pwd)
-    b64 = base64.b64encode(raw).decode("ascii")
+    parser = argparse.ArgumentParser(description="Custom Cipher Encoder/Decoder")
+    parser.add_argument("mode", choices=["encode", "decode"], help="Operation mode")
+    parser.add_argument("data", help="Data to process")
+    parser.add_argument("-p", "--password", default="default_password", help="Cipher password")
+    parser.add_argument("-f", "--format", choices=["text", "base64", "hex"], default="text",
+                        help="Input format for 'decode' or output format for 'encode'")
 
-    print("Original :", msg)
-    print("Encrypted (B64):", b64)
+    args = parser.parse_args()
 
-    decoded = decoder(raw, pwd)
-    print("Decoded  :", decoded)
+    try:
+        if args.mode == "encode":
+            result_bytes = encoder(args.data, args.password)
+            if args.format == "base64":
+                print(base64.b64encode(result_bytes).decode("ascii"))
+            elif args.format == "hex":
+                print(result_bytes.hex())
+            else:
+                # Default to base64 if text format is requested for binary output
+                print(base64.b64encode(result_bytes).decode("ascii"))
+        else:
+            if args.format == "base64":
+                input_bytes = base64.b64decode(args.data)
+            elif args.format == "hex":
+                input_bytes = bytes.fromhex(args.data)
+            else:
+                # Attempt to decode as base64 if format is text
+                try:
+                    input_bytes = base64.b64decode(args.data)
+                except Exception:
+                    input_bytes = args.data.encode("utf-8")
 
-    assert msg == decoded, "Decryption failed to restore original message!"
+            result_text = decoder(input_bytes, args.password)
+            print(result_text)
+    except Exception as e:
+        print(f"Error: {e}", file=sys.stderr)
+        sys.exit(1)
